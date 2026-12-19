@@ -5,11 +5,16 @@ inputs:
     description: Relative directory in a checked-out repository
     required: false
     default: infra
+  reviewed-example:
+    description: Restrict validation to the provider-free contract shipped with this adapter
+    default: 'false'
+    required: false
 runs:
   using: composite
   steps:
     - shell: bash
       env:
+        REVIEWED: ${{ inputs.reviewed-example }}
         ROOT: ${{ inputs.directory }}
         CHECKPOINT_DISABLE: '1'
       run: |
@@ -20,6 +25,14 @@ runs:
         unsafe=$(find . \( -type l -o -name '.terraform' -o -name '*.tfstate*' \) -print -quit)
         test -z "$unsafe"
         compgen -G '*.tf' >/dev/null
+        case "$REVIEWED" in
+          true)
+            test "$(find . -mindepth 1 -print)" = "./main.tf"
+            cmp -s main.tf "$GITHUB_ACTION_PATH/examples/basic/infra/main.tf"
+            ;;
+          false) ;;
+          *) exit 1 ;;
+        esac
         export TF_DATA_DIR="$(mktemp -d "$RUNNER_TEMP/tf.XXXXXX")"
         terraform version -json | jq -e '.terraform_version == "1.13.5"' >/dev/null
         terraform fmt -recursive -check

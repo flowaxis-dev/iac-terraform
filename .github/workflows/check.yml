@@ -19,6 +19,10 @@ jobs:
       - uses: ./
         with:
           directory: examples/basic/infra
+      - run: mkdir infra && cp examples/basic/infra/main.tf infra/
+      - uses: ./
+        with:
+          reviewed-example: 'true'
       - working-directory: examples/basic/infra
         env:
           CHECKPOINT_DISABLE: '1'
