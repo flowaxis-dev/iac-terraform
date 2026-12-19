@@ -1,0 +1,27 @@
+name: Terraform validation preview
+description: Validate a clean infra directory with Terraform 1.13.5 already on PATH
+inputs:
+  directory:
+    description: Relative directory in a checked-out repository
+    required: false
+    default: infra
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ROOT: ${{ inputs.directory }}
+        CHECKPOINT_DISABLE: '1'
+      run: |
+        set -euo pipefail
+        [[ "$ROOT" =~ ^([a-zA-Z0-9_-]+/)*infra(/[a-zA-Z0-9_-]+)*$ ]]
+        [[ "$(realpath -e "$ROOT")" == "$GITHUB_WORKSPACE/$ROOT" ]]
+        cd "$ROOT"
+        unsafe=$(find . \( -type l -o -name '.terraform' -o -name '*.tfstate*' \) -print -quit)
+        test -z "$unsafe"
+        compgen -G '*.tf' >/dev/null
+        export TF_DATA_DIR="$(mktemp -d "$RUNNER_TEMP/tf.XXXXXX")"
+        terraform version -json | jq -e '.terraform_version == "1.13.5"' >/dev/null
+        terraform fmt -recursive -check
+        terraform init -input=false -lockfile=readonly -backend=false
+        terraform validate
